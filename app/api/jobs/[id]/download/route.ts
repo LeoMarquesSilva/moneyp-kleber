@@ -8,7 +8,7 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = await params();
+  const { id } = await params;
   if (!id) return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
 
   const supabase = createServerClient();
@@ -46,7 +46,7 @@ export async function GET(
       return NextResponse.json({ error: "Arquivo não disponível" }, { status: 404 });
     }
 
-    return new NextResponse(buf, {
+    return new NextResponse(new Uint8Array(buf), {
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="resultado_SCR.xlsx"`,

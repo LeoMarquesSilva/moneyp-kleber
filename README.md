@@ -56,5 +56,18 @@ npm install
 
 ## Deploy
 
-- **Frontend + API:** Vercel (ou similar). Configure as variáveis de ambiente.
-- **Worker:** Railway, Render ou VPS (Node + Playwright/Chromium). Variáveis: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SCR_USER`, `SCR_PASSWORD`.
+### Vercel (frontend + API)
+
+1. Conecte o repositório [moneyp-kleber](https://github.com/LeoMarquesSilva/moneyp-kleber) no [Vercel](https://vercel.com).
+2. Em **Settings → Environment Variables** configure:
+   - `NEXT_PUBLIC_SUPABASE_URL` — URL do projeto Supabase
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` (ou `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY`) — chave anônima
+   - `SUPABASE_SERVICE_ROLE_KEY` — chave service role (para API server-side)
+   - `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` — para integração Google Drive (opcional)
+3. Deploy: o Vercel usa `npm run build` automaticamente (Next.js).
+
+**Nota:** O worker (Playwright) não roda na Vercel. Rode o worker em outro serviço (Railway, Render, VPS) com as mesmas variáveis + `SCR_USER`, `SCR_PASSWORD`, `SCR_BASE_URL`.
+
+### Worker (processamento SCR)
+
+- Railway, Render ou VPS (Node + Playwright/Chromium). Variáveis: `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SCR_USER`, `SCR_PASSWORD`, `SCR_BASE_URL`.

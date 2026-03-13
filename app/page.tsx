@@ -2,10 +2,32 @@
 
 import { useState, useCallback } from "react";
 import { JobProgressModal } from "@/components/JobProgressModal";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Upload } from "lucide-react";
 
 const MESES = [
-  "jan.", "fev.", "mar.", "abr.", "mai.", "jun.",
-  "jul.", "ago.", "set.", "out.", "nov.", "dez.",
+  "jan.",
+  "fev.",
+  "mar.",
+  "abr.",
+  "mai.",
+  "jun.",
+  "jul.",
+  "ago.",
+  "set.",
+  "out.",
+  "nov.",
+  "dez.",
 ];
 
 export default function Home() {
@@ -71,105 +93,110 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-      <h1 className="text-xl font-semibold text-zinc-100 sm:text-2xl">
-        Nova consulta SCR
-      </h1>
-      <p className="mt-1 text-sm text-zinc-500">
-        Selecione o mês/ano e informe os CNPJs. O resultado será consolidado em Excel.
-      </p>
+      <div className="mb-8">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Nova consulta SCR
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Selecione o mês/ano e informe os CNPJs. O resultado será consolidado em Excel.
+        </p>
+      </div>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="mes" className="block text-sm font-medium text-zinc-300">
-              Mês
-            </label>
-            <select
-              id="mes"
-              value={mes}
-              onChange={(e) => setMes(Number(e.target.value))}
-              className="mt-1 block w-full min-h-[44px] rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-              required
-            >
-              {MESES.map((m, i) => (
-                <option key={m} value={i}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="ano" className="block text-sm font-medium text-zinc-300">
-              Ano
-            </label>
-            <select
-              id="ano"
-              value={ano}
-              onChange={(e) => setAno(Number(e.target.value))}
-              className="mt-1 block w-full min-h-[44px] rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-              required
-            >
-              {[ano - 2, ano - 1, ano, ano + 1].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+      <Card className="border-border shadow-card">
+        <CardHeader>
+          <CardTitle className="text-lg">Parâmetros da consulta</CardTitle>
+          <CardDescription>Defina o período e a lista de CNPJs para consultar</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <label htmlFor="mes" className="text-sm font-medium text-foreground">
+                  Mês
+                </label>
+                <Select value={String(mes)} onValueChange={(v) => setMes(Number(v))}>
+                  <SelectTrigger id="mes" className="w-full">
+                    <SelectValue placeholder="Selecione o mês">
+                      {MESES[mes]}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {MESES.map((m, i) => (
+                        <SelectItem key={m} value={String(i)}>
+                          {m}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label htmlFor="ano" className="text-sm font-medium text-foreground">
+                  Ano
+                </label>
+                <Select value={String(ano)} onValueChange={(v) => setAno(Number(v))}>
+                  <SelectTrigger id="ano" className="w-full">
+                    <SelectValue placeholder="Selecione o ano" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {[ano - 2, ano - 1, ano, ano + 1].map((y) => (
+                        <SelectItem key={y} value={String(y)}>
+                          {y}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
 
-        <div>
-          <label htmlFor="cnpjs" className="block text-sm font-medium text-zinc-300">
-            CNPJs (um por linha)
-          </label>
-          <textarea
-            id="cnpjs"
-            rows={6}
-            value={cnpjsText}
-            onChange={(e) => setCnpjsText(e.target.value)}
-            placeholder="00.000.000/0001-00&#10;11.111.111/0001-11"
-            className="mt-1 block w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-zinc-100 placeholder-zinc-600 focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-          />
-          <div className="mt-2 flex items-center gap-3">
-            <label className="cursor-pointer text-sm text-blue-400 hover:text-blue-300 focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-2 focus-within:ring-offset-zinc-900 rounded">
-              <span className="inline-block min-h-[44px] min-w-[44px] flex items-center justify-center">
-                Anexar .txt
-              </span>
-              <input
-                type="file"
-                accept=".txt,text/plain"
-                onChange={handleFile}
-                className="sr-only"
-                aria-label="Enviar arquivo .txt com CNPJs"
+            <div className="space-y-2">
+              <label htmlFor="cnpjs" className="text-sm font-medium text-foreground">
+                CNPJs (um por linha)
+              </label>
+              <Textarea
+                id="cnpjs"
+                rows={6}
+                value={cnpjsText}
+                onChange={(e) => setCnpjsText(e.target.value)}
+                placeholder="00.000.000/0001-00&#10;11.111.111/0001-11"
+                className="resize-none"
               />
-            </label>
-            <span className="text-xs text-zinc-500">
-              ou cole a lista acima
-            </span>
-          </div>
-        </div>
+              <div className="flex items-center gap-3">
+                <label className="cursor-pointer">
+                  <input
+                    type="file"
+                    accept=".txt,text/plain"
+                    onChange={handleFile}
+                    className="sr-only"
+                    aria-label="Enviar arquivo .txt com CNPJs"
+                  />
+                  <span className="inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-lg border border-input bg-background px-2.5 text-sm font-medium transition-colors hover:bg-muted hover:text-foreground">
+                    <Upload className="h-4 w-4" />
+                    Anexar .txt
+                  </span>
+                </label>
+                <span className="text-xs text-muted-foreground">ou cole a lista acima</span>
+              </div>
+            </div>
 
-        {error && (
-          <p className="text-sm text-red-400" role="alert">
-            {error}
-          </p>
-        )}
+            {error && (
+              <p className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="min-h-[44px] w-full rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors duration-200 hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-zinc-900 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-        >
-          {loading ? "Criando job…" : "Consultar SCR"}
-        </button>
-      </form>
+            <Button type="submit" disabled={loading} className="w-full" size="lg">
+              {loading ? "Criando job…" : "Consultar SCR"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
       {jobId && (
-        <JobProgressModal
-          jobId={jobId}
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
-        />
+        <JobProgressModal jobId={jobId} open={modalOpen} onClose={() => setModalOpen(false)} />
       )}
     </div>
   );

@@ -28,6 +28,28 @@ function limparDownloads(dir) {
   }
 }
 
+function findColIndex(headers, ...patterns) {
+  const h = headers.map((x) => String(x ?? "").toLowerCase().trim());
+  for (const p of patterns) {
+    const k = String(p).toLowerCase();
+    const i = h.findIndex((x) => x.includes(k));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
+function parseNum(val) {
+  if (val == null || val === "") return null;
+  if (typeof val === "number" && !Number.isNaN(val)) return val;
+  const s = String(val).replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+  const n = parseFloat(s);
+  return Number.isNaN(n) ? null : n;
+}
+
+/**
+ * Consolida CSVs em Excel e retorna os dados estruturados para gravar na tabela.
+ * Retorna { outputPath, rows } onde rows = [{ cnpj, nome, responsabilidade_total, total_vencido, total_prejuizo, carteira_a_vencer }, ...]
+ */
 function consolidarCSVs(downloadDir, outputPath) {
   const arquivos = fs.readdirSync(downloadDir).filter((f) => f.endsWith(".csv"));
   if (arquivos.length === 0) throw new Error("Nenhum CSV para consolidar");
@@ -64,6 +86,32 @@ function consolidarCSVs(downloadDir, outputPath) {
   const ws = XLSX.utils.aoa_to_sheet(todasLinhas);
   XLSX.utils.book_append_sheet(wb, ws, "SCR Consolidado");
   XLSX.writeFile(wb, outputPath);
+
+  const headers = todasLinhas[0].map((h) => String(h ?? "").trim());
+  const idxCnpj = findColIndex(headers, "cnpj_consultado", "cnpj") >= 0 ? findColIndex(headers, "cnpj_consultado", "cnpj") : 0;
+  const idxNome = findColIndex(headers, "nome", "razão", "razao", "perfil", "titular");
+  const idxRespTotal = findColIndex(headers, "responsabilidade total", "responsabilidade");
+  const idxTotalVencido = findColIndex(headers, "total vencido", "vencido");
+  const idxTotalPrejuizo = findColIndex(headers, "total prejuízo", "total prejuizo", "prejuízo", "prejuizo");
+  const idxCarteira = findColIndex(headers, "carteira a vencer", "a vencer");
+
+  const rows = [];
+  for (let i = 1; i < todasLinhas.length; i++) {
+    const row = todasLinhas[i];
+    if (!Array.isArray(row)) continue;
+    const cnpjVal = String(row[idxCnpj] ?? "").replace(/\D/g, "").trim();
+    if (!cnpjVal) continue;
+    const nomeVal = idxNome >= 0 && row[idxNome] != null ? String(row[idxNome]).trim() : null;
+    rows.push({
+      cnpj: cnpjVal,
+      nome: nomeVal || null,
+      responsabilidade_total: idxRespTotal >= 0 ? parseNum(row[idxRespTotal]) : null,
+      total_vencido: idxTotalVencido >= 0 ? parseNum(row[idxTotalVencido]) : null,
+      total_prejuizo: idxTotalPrejuizo >= 0 ? parseNum(row[idxTotalPrejuizo]) : null,
+      carteira_a_vencer: idxCarteira >= 0 ? parseNum(row[idxCarteira]) : null,
+    });
+  }
+  return { outputPath, rows };
 }
 
 async function selecionarMes(page, mesSelecionado) {
@@ -207,11 +255,10 @@ export async function run(params, downloadDir, outputPath, onProgress) {
 
     console.log("[Runner] Consolidando CSVs em Excel...");
     if (onProgress) await onProgress(cnpjs.length, cnpjs.length, "consolidating");
-    consolidarCSVs(downloadDir, outputPath);
-    console.log("[Runner] Concluído.");
+    const result = consolidarCSVs(downloadDir, outputPath);
+    console.log("[Runner] Concluído. Linhas para tabela:", result.rows.length);
+    return { outputPath: result.outputPath, rows: result.rows };
   } finally {
     await browser.close();
   }
-
-  return outputPath;
 }

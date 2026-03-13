@@ -1,7 +1,24 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { X, Download, Loader2, Clock, PlayCircle, FileSpreadsheet, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  Download,
+  Loader2,
+  Clock,
+  PlayCircle,
+  FileSpreadsheet,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type Job = {
   id: string;
@@ -37,7 +54,10 @@ export function JobProgressModal({
 
   const fetchJob = useCallback(async () => {
     try {
-      const res = await fetch(`/api/jobs/${jobId}`, { cache: "no-store", headers: { "Cache-Control": "no-cache" } });
+      const res = await fetch(`/api/jobs/${jobId}`, {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache" },
+      });
       if (!res.ok) return;
       const data = await res.json();
       setJob(data);
@@ -54,7 +74,9 @@ export function JobProgressModal({
     fetchJob();
     const intervalMs = 1500;
     const t = setInterval(fetchJob, intervalMs);
-    const onVisible = () => { fetchJob(); };
+    const onVisible = () => {
+      fetchJob();
+    };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(t);
@@ -67,15 +89,6 @@ export function JobProgressModal({
     const t = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(t);
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handle = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handle);
-    return () => window.removeEventListener("keydown", handle);
-  }, [open, onClose]);
 
   const handleDownload = useCallback(async () => {
     if (!jobId || job?.status !== "completed") return;
@@ -91,7 +104,9 @@ export function JobProgressModal({
       const disposition = res.headers.get("Content-Disposition");
       let filename = "resultado_SCR.xlsx";
       if (disposition) {
-        const match = /filename\*?=(?:UTF-8'')?"?([^";\n]+)"?/i.exec(disposition) || /filename="?([^";\n]+)"?/i.exec(disposition);
+        const match =
+          /filename\*?=(?:UTF-8'')?"?([^";\n]+)"?/i.exec(disposition) ||
+          /filename="?([^";\n]+)"?/i.exec(disposition);
         if (match?.[1]) filename = match[1].trim();
       }
       const url = URL.createObjectURL(blob);
@@ -110,18 +125,22 @@ export function JobProgressModal({
     }
   }, [jobId, job?.status]);
 
-  if (!open) return null;
-
   const status = job?.status ?? "queued";
   const failed = status === "failed";
   const done = status === "completed";
   const currentStepIndex = failed ? -1 : STEPS.findIndex((s) => s.key === status);
   const progressPct =
-    done ? 100 : failed ? 0 : status === "consolidating" ? 85 : status === "running" && job?.progress_total
-      ? Math.round((20 + (60 * (job.progress_current || 0)) / job.progress_total))
-      : status === "queued"
-        ? 5
-        : 20;
+    done
+      ? 100
+      : failed
+        ? 0
+        : status === "consolidating"
+          ? 85
+          : status === "running" && job?.progress_total
+            ? Math.round((20 + (60 * (job.progress_current || 0)) / job.progress_total))
+            : status === "queued"
+              ? 5
+              : 20;
 
   const formatTime = (s: number) => {
     const m = Math.floor(s / 60);
@@ -130,39 +149,14 @@ export function JobProgressModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="modal-title"
-    >
-      <div
-        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-        onClick={onClose}
-        aria-hidden
-      />
-      <div className="relative w-full max-w-lg rounded-2xl border border-zinc-700/80 bg-zinc-900/95 shadow-2xl shadow-black/50 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-6 pt-6 pb-4 border-b border-zinc-800">
-          <div>
-            <h2 id="modal-title" className="text-lg font-semibold text-zinc-100 tracking-tight">
-              Consulta SCR
-            </h2>
-            <p className="text-xs text-zinc-500 mt-1 font-mono">
-              {jobId.slice(0, 8)}…
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-zinc-900 cursor-pointer transition-colors"
-            aria-label="Fechar"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg gap-0 p-0 sm:max-w-lg" showCloseButton={true}>
+        <DialogHeader className="border-b border-border px-6 py-4 pr-12">
+          <DialogTitle className="text-lg">Consulta SCR</DialogTitle>
+          <p className="mt-1 text-xs font-mono text-muted-foreground">{jobId.slice(0, 8)}…</p>
+        </DialogHeader>
 
-        <div className="px-6 py-5 space-y-5">
+        <div className="space-y-5 px-6 py-5">
           {/* Step indicator */}
           <div className="flex items-center gap-0.5 sm:gap-1">
             {STEPS.map((step, i) => {
@@ -171,28 +165,34 @@ export function JobProgressModal({
               const isActive = !isPast && i === currentStepIndex && !failed;
               const isFailedEnd = failed && i === STEPS.length - 1;
               return (
-                <div key={step.key} className="flex flex-1 items-center min-w-0">
+                <div key={step.key} className="flex min-w-0 flex-1 items-center">
                   <div
-                    className={`
-                      flex flex-1 items-center justify-center gap-1.5 sm:gap-2 rounded-lg py-2.5 px-1.5 sm:px-2 transition-all duration-300
-                      ${isActive ? "bg-blue-500/15 text-blue-400 ring-1 ring-blue-500/30" : ""}
-                      ${isPast ? "text-emerald-500/90" : ""}
-                      ${!isActive && !isPast && !isFailedEnd ? "text-zinc-500" : ""}
-                      ${isFailedEnd ? "bg-red-500/10 text-red-400" : ""}
-                    `}
+                    className={cn(
+                      "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2.5 transition-all duration-300 sm:gap-2 sm:px-2",
+                      isActive && "bg-primary/15 text-primary ring-1 ring-primary/30",
+                      isPast && "text-emerald-600",
+                      !isActive && !isPast && !isFailedEnd && "text-muted-foreground",
+                      isFailedEnd && "bg-destructive/10 text-destructive"
+                    )}
                     title={step.label}
                   >
                     {isPast ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
                     ) : isFailedEnd ? (
-                      <AlertCircle className="h-4 w-4 shrink-0 text-red-400" aria-hidden />
+                      <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden />
                     ) : (
-                      <Icon className={`h-4 w-4 shrink-0 ${isActive && step.key !== "completed" ? "text-blue-400" : ""}`} aria-hidden />
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          isActive && step.key !== "completed" && "text-primary"
+                        )}
+                        aria-hidden
+                      />
                     )}
-                    <span className="text-xs font-medium truncate hidden sm:inline">{step.label}</span>
+                    <span className="hidden truncate text-xs font-medium sm:inline">{step.label}</span>
                   </div>
                   {i < STEPS.length - 1 && (
-                    <div className="w-1 sm:w-2 h-0.5 bg-zinc-700 shrink-0 mx-0.5" aria-hidden />
+                    <div className="mx-0.5 h-0.5 w-1 shrink-0 bg-border sm:w-2" aria-hidden />
                   )}
                 </div>
               );
@@ -201,14 +201,14 @@ export function JobProgressModal({
 
           {/* Progress bar */}
           <div className="space-y-1.5">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full bg-gradient-to-r from-blue-600 to-blue-500 rounded-full transition-all duration-500 ease-out"
+                className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
             {job && (status === "running" || status === "consolidating") && (
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-muted-foreground">
                 {status === "consolidating"
                   ? "Gerando planilha…"
                   : `${job.progress_current ?? 0} de ${job.progress_total ?? 0} CNPJs`}
@@ -218,9 +218,9 @@ export function JobProgressModal({
 
           {/* Time & status */}
           <div className="flex items-center justify-between text-sm">
-            <span className="text-zinc-500">Tempo: {formatTime(elapsed)}</span>
+            <span className="text-muted-foreground">Tempo: {formatTime(elapsed)}</span>
             {(status === "running" || status === "consolidating") && (
-              <span className="flex items-center gap-1.5 text-zinc-400">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Aguarde…
               </span>
@@ -228,54 +228,49 @@ export function JobProgressModal({
           </div>
 
           {failed && job?.error_message && (
-            <div className="flex gap-3 rounded-xl bg-red-500/10 border border-red-500/20 p-4" role="alert">
-              <AlertCircle className="h-5 w-5 shrink-0 text-red-400 mt-0.5" />
-              <p className="text-sm text-red-200">{job.error_message}</p>
+            <div
+              className="flex gap-3 rounded-xl border border-destructive/20 bg-destructive/10 p-4"
+              role="alert"
+            >
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+              <p className="text-sm text-destructive">{job.error_message}</p>
             </div>
           )}
 
           {done && downloadError && (
-            <p className="text-sm text-red-400" role="alert">{downloadError}</p>
+            <p className="text-sm text-destructive" role="alert">
+              {downloadError}
+            </p>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-zinc-800 flex items-center justify-end gap-3 bg-zinc-900/50">
+        <DialogFooter className="flex-row flex-wrap gap-3 border-t border-border bg-muted/30 px-6 py-4">
           {!done && !failed && (
-            <span className="flex items-center gap-2 text-sm text-zinc-500 mr-auto">
+            <span className="mr-auto flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Processando no servidor…
             </span>
           )}
           {done && (
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={downloading}
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:ring-offset-zinc-900 disabled:opacity-70 cursor-pointer transition-colors"
-            >
+            <Button onClick={handleDownload} disabled={downloading}>
               {downloading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Preparando download…
                 </>
               ) : (
                 <>
-                  <Download className="h-4 w-4" />
+                  <Download className="mr-2 h-4 w-4" />
                   Baixar resultado
                 </>
               )}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-zinc-600 px-4 py-2.5 text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:border-zinc-500 cursor-pointer transition-colors"
-          >
+          <Button variant="outline" onClick={onClose}>
             {done || failed ? "Fechar" : "Minimizar"}
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -97,8 +97,9 @@ async function processNextJob() {
       .eq("id", job.id);
   };
 
+  let runResult;
   try {
-    await run(
+    runResult = await run(
       { mes: job.mes, ano: job.ano, cnpjs },
       workDir,
       outputPath,
@@ -121,9 +122,29 @@ async function processNextJob() {
     return true;
   }
 
+  const { outputPath: resultPath, rows: resultRows } = runResult ?? { outputPath, rows: [] };
+
+  if (resultRows.length > 0) {
+    const rowsComJobId = resultRows.map((r) => ({
+      job_id: job.id,
+      cnpj: r.cnpj,
+      nome: r.nome ?? null,
+      responsabilidade_total: r.responsabilidade_total ?? null,
+      total_vencido: r.total_vencido ?? null,
+      total_prejuizo: r.total_prejuizo ?? null,
+      carteira_a_vencer: r.carteira_a_vencer ?? null,
+    }));
+    const { error: insertErr } = await supabase.from("scr_resultados").insert(rowsComJobId);
+    if (insertErr) {
+      console.error("[Worker] Erro ao gravar scr_resultados:", insertErr.message);
+    } else {
+      console.log("[Worker] Gravados", rowsComJobId.length, "registros em scr_resultados para job", job.id);
+    }
+  }
+
   let fileBuffer;
   try {
-    fileBuffer = fs.readFileSync(outputPath);
+    fileBuffer = fs.readFileSync(resultPath);
   } catch (readErr) {
     console.error("Erro ao ler Excel:", readErr);
     await supabase

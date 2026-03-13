@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
-import { Inter, Geist } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-import { Sidebar } from "@/components/Sidebar";
+import { AppShell } from "@/components/AppShell";
 import { cn } from "@/lib/utils";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+const fontSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  weight: ["400", "500", "600", "700"],
+});
 
 export const metadata: Metadata = {
   title: "SCR Consulta | SaaS",
@@ -17,12 +21,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={cn("font-sans", geist.variable)}>
-      <body className="min-h-screen flex bg-[var(--bg)] text-[var(--text)] font-sans antialiased">
-        <Sidebar />
-        <main className="flex-1 min-w-0 pl-16 transition-[padding] duration-200 md:pl-20">
-          {children}
-        </main>
+    <html lang="pt-BR" className={cn("font-sans", fontSans.variable)}>
+      <body className="min-h-screen flex bg-background text-foreground font-sans antialiased">
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
