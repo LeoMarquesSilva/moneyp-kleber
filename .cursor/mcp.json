@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "SUPABASE-VINICIUS": {
+      "url": "https://mcp.supabase.com/mcp?project_ref=pkyptejgfnonuxgkggxs",
+      "headers": {
+        "Authorization": "Bearer sbp_ac564d01dbdccc41cf14c0e79d71047b66b6dfba"
+      }
+    }
+  }
+}
