@@ -12,6 +12,10 @@ import {
   List,
   FileSpreadsheet,
   X,
+  Trash2,
+  MoreVertical,
+  CheckSquare,
+  Square,
 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,6 +31,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 const MESES = [
@@ -67,6 +85,11 @@ export default function JobsPage() {
   const [dateSort, setDateSort] = useState<string>("recent");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [filterChips, setFilterChips] = useState<FilterChip[]>([]);
+  const [deletingJob, setDeletingJob] = useState<JobRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [isSelectMode, setIsSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -181,6 +204,66 @@ export default function JobsPage() {
     }
   };
 
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectAll = () => {
+    setSelectedIds(new Set(filteredJobs.map((j) => j.id)));
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  const handleDeleteJob = async () => {
+    if (!deletingJob) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/jobs/${deletingJob.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setJobs((prev) => prev.filter((j) => j.id !== deletingJob.id));
+        setDeletingJob(null);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Erro ao excluir consulta.");
+      }
+    } catch {
+      alert("Erro ao excluir consulta.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setBulkDeleting(true);
+    try {
+      const res = await fetch("/api/jobs/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selectedIds) }),
+      });
+      if (res.ok) {
+        setJobs((prev) => prev.filter((j) => !selectedIds.has(j.id)));
+        setSelectedIds(new Set());
+        setIsSelectMode(false);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Erro ao excluir consultas.");
+      }
+    } catch {
+      alert("Erro ao excluir consultas.");
+    } finally {
+      setBulkDeleting(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -262,6 +345,26 @@ export default function JobsPage() {
               <List className="h-4 w-4" />
             </Button>
           </div>
+          <Button
+            variant={isSelectMode ? "secondary" : "outline"}
+            size="sm"
+            onClick={() => {
+              setIsSelectMode((p) => !p);
+              if (isSelectMode) setSelectedIds(new Set());
+            }}
+          >
+            {isSelectMode ? (
+              <>
+                <X className="mr-2 h-4 w-4" />
+                Cancelar
+              </>
+            ) : (
+              <>
+                <CheckSquare className="mr-2 h-4 w-4" />
+                Selecionar
+              </>
+            )}
+          </Button>
         </div>
       </div>
 
@@ -304,58 +407,171 @@ export default function JobsPage() {
           </CardContent>
         </Card>
       ) : viewMode === "grid" ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-3", isSelectMode && "pb-24")}>
           {filteredJobs.map((j) => (
             <Card
               key={j.id}
-              className="group cursor-pointer transition-all duration-200 hover:shadow-card-hover hover:border-primary/20"
+              className={cn(
+                "group relative transition-all duration-200 hover:shadow-card-hover hover:border-primary/20",
+                isSelectMode ? "cursor-pointer" : "cursor-default"
+              )}
+              onClick={isSelectMode ? () => toggleSelect(j.id) : undefined}
             >
-              <Link href={`/jobs/${j.id}`} className="block">
-                <CardContent className="p-0">
-                  <div className="flex h-20 items-center justify-center bg-muted/50">
-                    <FileSpreadsheet className="h-10 w-10 text-muted-foreground" />
-                  </div>
-                  <div className="space-y-3 p-4">
-                    <h3 className="font-medium text-foreground">
-                      {MESES[j.mes] ?? j.mes + 1} / {j.ano}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline" className="text-xs">
-                        {j.cnpjs_count} CNPJs
-                      </Badge>
-                      {statusBadge(j.status)}
+              {isSelectMode ? (
+                <div
+                  className="absolute top-2 left-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border-2 border-primary bg-background"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleSelect(j.id);
+                  }}
+                >
+                  {selectedIds.has(j.id) ? (
+                    <CheckSquare className="h-5 w-5 text-primary" />
+                  ) : (
+                    <Square className="h-5 w-5 text-muted-foreground" />
+                  )}
+                </div>
+              ) : (
+                <div
+                  className="absolute top-2 right-2 z-10"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setDeletingJob(j);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      Excluir consulta
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                </div>
+              )}
+              <CardContent className="p-0">
+                {isSelectMode ? (
+                  <div className="block">
+                    <div className="flex h-20 items-center justify-center bg-muted/50">
+                      <FileSpreadsheet className="h-10 w-10 text-muted-foreground" />
                     </div>
-                    <div className="flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{formatRelative(j.created_at)}</span>
-                      {j.status === "completed" && (j.storage_path || j.drive_file_id) ? (
-                        <a
-                          href={`/api/jobs/${j.id}/download`}
-                          download="resultado_SCR.xlsx"
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex items-center gap-1 text-primary hover:underline"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          Baixar
-                        </a>
-                      ) : (
-                        <span>Ver detalhes</span>
-                      )}
+                    <div className="space-y-3 p-4">
+                      <h3 className="font-medium text-foreground">
+                        {MESES[j.mes] ?? j.mes + 1} / {j.ano}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline" className="text-xs">
+                          {j.cnpjs_count} CNPJs
+                        </Badge>
+                        {statusBadge(j.status)}
+                      </div>
                     </div>
                   </div>
-                </CardContent>
-              </Link>
+                ) : (
+                  <Link href={`/jobs/${j.id}`} className="block">
+                    <div className="flex h-20 items-center justify-center bg-muted/50">
+                      <FileSpreadsheet className="h-10 w-10 text-muted-foreground" />
+                    </div>
+                    <div className="space-y-3 p-4">
+                      <h3 className="font-medium text-foreground">
+                        {MESES[j.mes] ?? j.mes + 1} / {j.ano}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline" className="text-xs">
+                          {j.cnpjs_count} CNPJs
+                        </Badge>
+                        {statusBadge(j.status)}
+                      </div>
+                    </div>
+                  </Link>
+                )}
+                <div className="flex items-center justify-between px-4 pb-4 text-xs text-muted-foreground">
+                  <span>{formatRelative(j.created_at)}</span>
+                  {!isSelectMode &&
+                    (j.status === "completed" && (j.storage_path || j.drive_file_id) ? (
+                      <a
+                        href={`/api/jobs/${j.id}/download`}
+                        download="resultado_SCR.xlsx"
+                        className="flex items-center gap-1 text-primary hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Baixar
+                      </a>
+                    ) : (
+                      <Link
+                        href={`/jobs/${j.id}`}
+                        className="text-primary hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Ver detalhes
+                      </Link>
+                    ))}
+                </div>
+              </CardContent>
             </Card>
           ))}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className={cn("space-y-2", isSelectMode && "pb-24")}>
           {filteredJobs.map((j) => (
             <Card
               key={j.id}
-              className="group cursor-pointer transition-colors hover:border-primary/20"
+              className={cn(
+                "group transition-colors hover:border-primary/20",
+                isSelectMode && "cursor-pointer"
+              )}
+              onClick={isSelectMode ? () => toggleSelect(j.id) : undefined}
             >
-              <Link href={`/jobs/${j.id}`}>
-                <CardContent className="flex flex-row items-center gap-4 p-4">
+              <CardContent className="flex flex-row items-center gap-4 p-4">
+                {isSelectMode && (
+                  <div
+                    className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border-2 border-primary bg-background"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSelect(j.id);
+                    }}
+                  >
+                    {selectedIds.has(j.id) ? (
+                      <CheckSquare className="h-5 w-5 text-primary" />
+                    ) : (
+                      <Square className="h-5 w-5 text-muted-foreground" />
+                    )}
+                  </div>
+                )}
+                {isSelectMode ? (
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted/50">
+                      <FileSpreadsheet className="h-6 w-6 text-muted-foreground" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-foreground">
+                          {MESES[j.mes] ?? j.mes + 1} / {j.ano}
+                        </span>
+                        {statusBadge(j.status)}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {j.cnpjs_count} CNPJs · {formatDate(j.created_at)}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <Link href={`/jobs/${j.id}`} className="flex min-w-0 flex-1 items-center gap-4">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-muted/50">
                     <FileSpreadsheet className="h-6 w-6 text-muted-foreground" />
                   </div>
@@ -370,31 +586,140 @@ export default function JobsPage() {
                       {j.cnpjs_count} CNPJs · {formatDate(j.created_at)}
                     </p>
                   </div>
-                  <div className="shrink-0">
-                    {j.status === "completed" && (j.storage_path || j.drive_file_id) ? (
-                      <a
-                        href={`/api/jobs/${j.id}/download`}
-                        download="resultado_SCR.xlsx"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-block"
-                      >
-                        <Button variant="outline" size="sm">
-                          <Download className="mr-2 h-4 w-4" />
-                          Baixar
-                        </Button>
-                      </a>
-                    ) : (
+                </Link>
+                )}
+                {!isSelectMode && (
+                <div className="flex shrink-0 items-center gap-2">
+                  {j.status === "completed" && (j.storage_path || j.drive_file_id) ? (
+                    <a
+                      href={`/api/jobs/${j.id}/download`}
+                      download="resultado_SCR.xlsx"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Button variant="outline" size="sm">
+                        <Download className="mr-2 h-4 w-4" />
+                        Baixar
+                      </Button>
+                    </a>
+                  ) : (
+                    <Link href={`/jobs/${j.id}`}>
                       <Button variant="ghost" size="sm">
                         Ver
                       </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Link>
+                    </Link>
+                  )}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      }
+                    />
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setDeletingJob(j)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Excluir consulta
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+                )}
+              </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      {isSelectMode && filteredJobs.length > 0 && (
+        <div className="sticky bottom-4 z-20 mx-auto flex max-w-2xl items-center justify-between gap-4 rounded-xl border border-border bg-background/95 p-4 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium">
+              {selectedIds.size} {selectedIds.size === 1 ? "selecionada" : "selecionadas"}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="ghost" size="sm" onClick={selectAll}>
+                Selecionar todas
+              </Button>
+              <Button variant="ghost" size="sm" onClick={clearSelection}>
+                Desmarcar
+              </Button>
+            </div>
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={selectedIds.size === 0 || bulkDeleting}
+            onClick={() => {
+              if (selectedIds.size > 0) {
+                if (confirm(`Excluir ${selectedIds.size} consulta(s)? Esta ação não pode ser desfeita.`)) {
+                  handleBulkDelete();
+                }
+              }
+            }}
+          >
+            {bulkDeleting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Excluindo…
+              </>
+            ) : (
+              <>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Excluir selecionadas
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+
+      <Dialog open={!!deletingJob} onOpenChange={(open) => !open && setDeletingJob(null)}>
+        <DialogContent showCloseButton={!deleting}>
+          <DialogHeader>
+            <DialogTitle>Excluir consulta</DialogTitle>
+            <DialogDescription>
+              Tem certeza que deseja excluir a consulta{" "}
+              {deletingJob
+                ? `${MESES[deletingJob.mes] ?? deletingJob.mes + 1}/${deletingJob.ano}`
+                : ""}
+              ? Esta ação não pode ser desfeita.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter showCloseButton={false}>
+            <Button
+              variant="outline"
+              onClick={() => setDeletingJob(null)}
+              disabled={deleting}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteJob}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Excluindo…
+                </>
+              ) : (
+                <>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Excluir
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

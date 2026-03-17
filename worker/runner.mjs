@@ -38,11 +38,34 @@ function findColIndex(headers, ...patterns) {
   return -1;
 }
 
+/**
+ * Parseia número em formato brasileiro (4.797.111,47) ou americano (4797111.47).
+ * Antes removia todos os pontos, o que quebrava valores com ponto decimal.
+ */
 function parseNum(val) {
   if (val == null || val === "") return null;
   if (typeof val === "number" && !Number.isNaN(val)) return val;
-  const s = String(val).replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
-  const n = parseFloat(s);
+  const s = String(val).replace(/\s/g, "").trim();
+  if (!s) return null;
+  const hasComma = s.includes(",");
+  const hasDot = s.includes(".");
+  let normalized;
+  if (hasComma) {
+    // Formato BR: 4.797.111,47 — remove pontos (milhar), troca vírgula (decimal)
+    normalized = s.replace(/\./g, "").replace(",", ".");
+  } else if (hasDot) {
+    const parts = s.split(".");
+    if (parts.length === 2 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1])) {
+      // Um único ponto com dígitos dos dois lados: 4797111.47 (decimal americano)
+      normalized = s;
+    } else {
+      // Vários pontos: 4.797.111 (milhares brasileiros, sem decimais)
+      normalized = s.replace(/\./g, "");
+    }
+  } else {
+    normalized = s;
+  }
+  const n = parseFloat(normalized);
   return Number.isNaN(n) ? null : n;
 }
 

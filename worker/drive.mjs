@@ -114,3 +114,20 @@ export async function uploadToDrive(fileBuffer, fileName, refreshToken, dateFold
   return res.data.id;
 }
 
+/**
+ * Download de arquivo do Google Drive pelo ID.
+ * @param {string} fileId - ID do arquivo no Drive
+ * @param {string} refreshToken - token do Supabase (google_drive_tokens)
+ * @returns {Promise<Buffer>}
+ */
+export async function downloadFromDrive(fileId, refreshToken) {
+  const auth = getOAuth2Client(refreshToken);
+  const drive = google.drive({ version: "v3", auth });
+  const res = await drive.files.get(
+    { fileId, alt: "media" },
+    { responseType: "arraybuffer" }
+  );
+  const data = res.data;
+  return Buffer.isBuffer(data) ? data : Buffer.from(data);
+}
+
